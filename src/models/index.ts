@@ -1,6 +1,6 @@
 import * as mongoose from 'mongoose'
 
-// Keep Mongoose 6's strict filters and silence its Mongoose 7 deprecation warning
+// Keep Mongoose 6's strict filters (Mongoose 7+ defaults strictQuery to false)
 mongoose.set('strictQuery', true)
 
 mongoose.connect(process.env.MONGO)
