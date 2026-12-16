@@ -19,6 +19,7 @@ import { handleGetId } from './commands/getId'
 import { handleEnglish } from './commands/english'
 import { check } from './middlewares/check'
 import { pollWithHandover } from './helpers/handover'
+import { promo } from './helpers/promoHook'
 
 // The newest update fetched and the handlers still running, for handing polling over on deploys
 let lastUpdate = 0
@@ -32,6 +33,14 @@ bot.use(async (ctx, next) => {
   } finally {
     handling--
   }
+})
+// my_chat_member (the bot blocked or unblocked): Telegraf 3 gives it no ctx.from, so it stops here.
+// A private chat blocking the bot counts as harm in promo experiments
+bot.use((ctx, next) => {
+  const update = (ctx.update as any).my_chat_member
+  if (!update) return next()
+  if (update.chat.type === 'private' && update.new_chat_member.status === 'kicked')
+    promo.blocked(update.from.id)
 })
 // Check time
 bot.use(checkTime)
@@ -54,14 +63,20 @@ bot.command('channels', handleChannels)
 bot.command('english', handleEnglish)
 bot.use(check)
 // Setup catch
-bot.catch(console.error)
+// err only (ctx carries the bot token and the user's message), with the token in Telegram API URLs masked
+bot.catch((err: any) => console.error(String(err?.stack || err).replace(/bot\d+:[\w-]+/g, 'bot<token>')))
+
+// Promo experiments: config every 5 minutes, events every minute (off without PROMO_TOKEN)
+promo.start()
 
 // Start bot
 pollWithHandover(
   () => {
     // Telegraf 3 stops polling for good on 401/409 from getUpdates and the process
     // then idles. Exit 1 instead, so the bot gets restarted
-    bot.startPolling(30, 100, undefined, () => {
+    // my_chat_member listed explicitly: blocks are the promo experiments' harm metric
+    const updates = ['message', 'callback_query', 'channel_post', 'my_chat_member']
+    bot.startPolling(30, 100, updates as any, () => {
       if (stopping) return
       console.error('Polling stopped, exiting so the bot gets restarted')
       process.exit(1)
@@ -77,6 +92,9 @@ pollWithHandover(
     await (bot.telegram as any).getUpdates(0, 1, lastUpdate + 1, undefined)
   },
   async () => {
-    while (handling) await new Promise((resolve) => setTimeout(resolve, 100))
+    // at most 5 s for handlers, so the promo events (a 10 s flush) still go out inside the 15 s drain
+    const until = Date.now() + 5000
+    while (handling && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 100))
+    await promo.stop()
   }
 )

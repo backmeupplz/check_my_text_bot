@@ -12,8 +12,7 @@ export async function hijackChannelPosts(
 ) {
   // Continue if it isn't a channel post
   if (!ctx.channelPost) {
-    next()
-    return
+    return next()
   }
   // It is a channel post, check it
   if (!ctx.channelPost.text) {

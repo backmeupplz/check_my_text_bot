@@ -3,6 +3,7 @@ import Axios from 'axios'
 import * as qs from 'querystring'
 import { ExtraReplyMessage } from 'telegraf/typings/telegram-types'
 import { proofRead } from '../helpers/glvrd'
+import { promo, replyWithPromo } from '../helpers/promoHook'
 
 export async function check(ctx: ContextMessageUpdate, next: Function) {
   if (ctx.chat.type !== 'private') {
@@ -14,6 +15,8 @@ export async function check(ctx: ContextMessageUpdate, next: Function) {
   const textToCheck = ctx.message.text
   const needsGlvrd = ctx.dbuser.glvrd
   const needsEnglish = ctx.dbuser.english
+  // a check is the bot's main action (promo experiments count it for people other bots sent here)
+  await promo.used(ctx.from.id)
   try {
     // Check spelling
     const yandexResponse = (
@@ -38,23 +41,9 @@ export async function check(ctx: ContextMessageUpdate, next: Function) {
           .map(c => c.replace('<', '').replace('>', ''))
           .join(', ')}`
       }
-      try {
-        await ctx.replyWithHTML(
-          text,
-          Extra.webPreview(false) as ExtraReplyMessage
-        )
-      } catch {
-        // Do nothing
-      }
+      await replyWithPromo(ctx, text)
     } else {
-      try {
-        await ctx.replyWithHTML(
-          '🎉',
-          Extra.webPreview(false) as ExtraReplyMessage
-        )
-      } catch {
-        // Do nothing
-      }
+      await replyWithPromo(ctx, '🎉')
     }
     // Check glvred
     if (!needsGlvrd) {
@@ -78,6 +67,6 @@ export async function check(ctx: ContextMessageUpdate, next: Function) {
       // Do nothing
     }
   } finally {
-    next()
+    await next()
   }
 }
