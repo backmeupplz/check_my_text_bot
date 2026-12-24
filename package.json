@@ -24,7 +24,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "axios": "^0.34.0",
+    "axios": "^0.36.0",
     "dotenv": "^8.2.0",
     "emoji-regex": "^8.0.0",
     "mongoose": "^9.13.4",
